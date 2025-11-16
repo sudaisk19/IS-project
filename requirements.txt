@@ -5,7 +5,7 @@
 # Core Framework
 streamlit==1.28.1          # Web UI framework for dashboard
 pandas==2.0.3              # Data manipulation and tabular display
-sqlite3                    # Built-in database (no installation needed)
+# sqlite3 is built-in to Python, no installation needed
 
 # Cryptography & Security
 cryptography==41.0.4       # Fernet encryption for reversible anonymization (BONUS)
