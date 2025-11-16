@@ -179,7 +179,7 @@ def render_login_page():
     col1, col2, col3 = st.columns([1, 2, 1])
     
     with col2:
-        st.title("🏥 Hospital Management System")
+        st.title("Hospital Management System")
         st.subheader("Login")
 
         # Username input field
