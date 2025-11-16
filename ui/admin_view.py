@@ -1,0 +1,211 @@
+# ui/admin_view.py
+"""
+ADMIN DASHBOARD VIEW MODULE
+===========================
+
+PURPOSE:
+Provides comprehensive administration interface for Hospital Management System.
+Admins have full access to:
+- Raw patient data (identifiable information)
+- Anonymized patient data
+- Audit logs for compliance verification
+- Anonymization controls
+
+ROLES & PERMISSIONS:
+- ADMIN ONLY: This view is restricted to users with role="admin"
+- Full Data Access: Can see both identifiable and pseudonymized data
+- System Control: Can trigger anonymization and access audit logs
+
+KEY FEATURES:
+1. Complete Patient Data View (Confidentiality + Anonymization Status)
+2. Anonymization Controls (Trigger bulk anonymization)
+3. Audit Log Viewer (Integrity verification & GDPR compliance)
+4. Action Logging (All admin activities are recorded)
+
+CIA TRIAD IMPLEMENTATION:
+- CONFIDENTIALITY: Full data only visible to admin role
+- INTEGRITY: Comprehensive audit logs track all changes
+- AVAILABILITY: Logs enable forensic recovery if needed
+"""
+
+import streamlit as st
+import pandas as pd
+
+from backend.db import get_connection
+from backend.logs import get_logs, log_action, export_logs_to_csv
+from backend.privacy import anonymize_all_patients
+from ui.common import show_sidebar_navigation, show_dashboard_analytics
+
+
+def render_admin_view(user):
+    """
+    Render the Admin Dashboard with full system controls.
+    
+    PURPOSE:
+    - Provide administrative interface for system management
+    - Display raw and anonymized patient data
+    - Trigger anonymization processes
+    - Review audit trails
+    
+    PARAMETERS:
+    - user (dict): Authenticated user object
+      * {"username": str, "role": "admin"}
+    
+    WORKFLOW:
+    1. Display sidebar navigation
+    2. Show selected page (dashboard, patient_list, or logs)
+    3. Log this admin action
+    
+    SECURITY NOTE:
+    - This function assumes user has already been authenticated as admin
+    - Caller should verify user["role"] == "admin" before calling this
+    - All admin actions are logged in audit trail
+    """
+    
+    # Display sidebar and get selected page
+    selected_page = show_sidebar_navigation(user)
+    
+    # --- Dashboard Page ---
+    if selected_page == "dashboard":
+        try:
+            show_dashboard_analytics(user)
+        except Exception as e:
+            st.error(f"Error loading dashboard analytics: {e}")
+            try:
+                log_action(
+                    user["username"],
+                    user["role"],
+                    "dashboard_error",
+                    f"Failed to load dashboard: {str(e)[:100]}",
+                )
+            except:
+                pass
+        
+        st.divider()
+        st.markdown("### Quick Actions")
+        
+        # Anonymization button
+        if st.button("Run Anonymization for All Patients"):
+            try:
+                anonymize_all_patients()
+                log_action(
+                    user["username"],
+                    user["role"],
+                    "anonymize_all_patients",
+                    "Admin triggered anonymization for all patients",
+                )
+                st.success("✅ Anonymization completed successfully.")
+                st.rerun()
+            except Exception as e:
+                st.error(f"Anonymization failed: {e}")
+                log_action(
+                    user["username"],
+                    user["role"],
+                    "anonymize_all_patients_failed",
+                    f"Anonymization error: {str(e)[:100]}",
+                )
+    
+    # --- Patient List Page ---
+    elif selected_page == "patient_list":
+        st.header("Patient Records")
+        st.subheader("Full View (Identifiable + Anonymized)")
+        
+        try:
+            conn = get_connection()
+            cur = conn.cursor()
+            cur.execute(
+                """
+                SELECT id, name, contact, diagnosis, anonymized_name, anonymized_contact, created_at
+                FROM patients;
+                """
+            )
+            patients = cur.fetchall()
+            conn.close()
+
+            if patients:
+                df_patients = pd.DataFrame(patients)
+                st.dataframe(df_patients, use_container_width=True)
+                
+                # Export patients as CSV
+                csv_data = df_patients.to_csv(index=False)
+                st.download_button(
+                    label="📥 Download Patients as CSV",
+                    data=csv_data,
+                    file_name="patient_records.csv",
+                    mime="text/csv",
+                )
+                
+                st.markdown(f"Showing {len(patients)} patients")
+            else:
+                st.markdown("No patients in the system yet.")
+                
+        except Exception as e:
+            st.error(f"Error loading patient data: {e}")
+            try:
+                log_action(
+                    user["username"],
+                    user["role"],
+                    "patient_list_error",
+                    f"Failed to load patients: {str(e)[:100]}",
+                )
+            except:
+                pass
+    
+    # --- Audit Logs Page ---
+    elif selected_page == "logs":
+        st.header("Audit Logs")
+        st.write("Complete audit trail of all system activities for GDPR compliance and forensic analysis.")
+        
+        try:
+            logs = get_logs(100)
+            
+            if logs:
+                df_logs = pd.DataFrame(logs)
+                st.dataframe(df_logs, use_container_width=True)
+                
+                # Create two columns for export buttons
+                col1, col2 = st.columns(2)
+                
+                with col1:
+                    # Export logs as CSV
+                    csv_data = df_logs.to_csv(index=False)
+                    st.download_button(
+                        label="📥 Download Logs as CSV",
+                        data=csv_data,
+                        file_name="audit_logs.csv",
+                        mime="text/csv",
+                    )
+                
+                with col2:
+                    # Activity overview chart
+                    st.markdown("### Activity Overview")
+                    # Group by action and count
+                    action_counts = df_logs["action"].value_counts()
+                    st.bar_chart(action_counts)
+                
+                st.markdown(f"Showing {len(logs)} most recent log entries")
+            else:
+                st.markdown("No log entries yet.")
+                
+        except Exception as e:
+            st.error(f"Error loading audit logs: {e}")
+            try:
+                log_action(
+                    user["username"],
+                    user["role"],
+                    "logs_view_error",
+                    f"Failed to load logs: {str(e)[:100]}",
+                )
+            except:
+                pass
+    
+    # Log this admin dashboard view
+    try:
+        log_action(
+            user["username"],
+            user["role"],
+            "view_admin_dashboard",
+            f"Admin viewed {selected_page} page.",
+        )
+    except Exception as e:
+        print(f"Could not log dashboard view: {e}")

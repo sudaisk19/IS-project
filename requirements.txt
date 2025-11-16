@@ -1,0 +1,34 @@
+# Hospital Management System - Requirements
+# ==================================================
+# Python 3.8+ required
+
+# Core Framework
+streamlit==1.28.1          # Web UI framework for dashboard
+pandas==2.0.3              # Data manipulation and tabular display
+sqlite3                    # Built-in database (no installation needed)
+
+# Cryptography & Security
+cryptography==41.0.4       # Fernet encryption for reversible anonymization (BONUS)
+bcrypt==4.1.1              # Salted password hashing (secure alternative to SHA-256)
+
+# Data Processing
+numpy==1.24.3              # Numerical operations (dependency for pandas)
+
+# Development Tools (Optional)
+# black==23.9.1            # Code formatting
+# pylint==2.18.1           # Code linting
+# pytest==7.4.1            # Unit testing
+
+# Installation Instructions:
+# ==========================
+# 1. Create virtual environment:
+#    python -m venv venv
+#    venv\Scripts\activate
+#
+# 2. Install dependencies:
+#    pip install -r requirements.txt
+#
+# 3. Run application:
+#    streamlit run app.py
+#
+# The app will open at: http://localhost:8501
