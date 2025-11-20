@@ -97,7 +97,8 @@ def render_doctor_view(user):
             conn.close()
 
             if patients:
-                df = pd.DataFrame(patients)
+                patients_data = [dict(p) for p in patients]
+                df = pd.DataFrame(patients_data)
                 st.dataframe(df, use_container_width=True)
                 st.markdown(f"Viewing {len(patients)} patient records (anonymized)")
             else:

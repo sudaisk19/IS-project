@@ -186,7 +186,8 @@ def render_receptionist_view(user):
 
             if patients:
                 # Convert to dataframe for display
-                df = pd.DataFrame(patients)
+                patients_data = [dict(p) for p in patients]
+                df = pd.DataFrame(patients_data)
                 
                 # Mask contact numbers for receptionist view (Confidentiality)
                 df['contact_masked'] = df['contact'].apply(anonymize_contact)

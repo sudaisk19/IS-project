@@ -30,15 +30,20 @@ IMPROVEMENTS FOR PRODUCTION:
 """
 
 import hashlib
-import bcrypt
 from .db import get_connection
 
+# Try to import bcrypt for optional password hashing
+try:
+    import bcrypt
+    BCRYPT_AVAILABLE = True
+except ImportError:
+    BCRYPT_AVAILABLE = False
 
 # PASSWORD HASHING STRATEGY
 # Current: SHA-256 (educational, no salt)
 # Recommended: bcrypt (production-ready, with salt)
 # To switch: Change USE_BCRYPT to True below
-USE_BCRYPT = False  # Set to True to enable bcrypt hashing
+USE_BCRYPT = False  # Set to True to enable bcrypt hashing (requires: pip install bcrypt)
 
 
 def hash_password(password: str) -> str:
@@ -65,7 +70,7 @@ def hash_password(password: str) -> str:
     SHA-256: "0192023a7bbd73250516f069df18b500"
     bcrypt: "$2b$12$..." (62 characters, includes salt)
     """
-    if USE_BCRYPT:
+    if USE_BCRYPT and BCRYPT_AVAILABLE:
         # bcrypt automatically handles salt generation (built-in)
         salt = bcrypt.gensalt(rounds=12)  # rounds=12 provides good security/speed balance
         return bcrypt.hashpw(password.encode("utf-8"), salt).decode("utf-8")
@@ -95,7 +100,7 @@ def verify_password(password: str, password_hash: str) -> bool:
     - Detects password migration (old vs new hashing)
     """
     try:
-        if USE_BCRYPT:
+        if USE_BCRYPT and BCRYPT_AVAILABLE:
             # bcrypt comparison (constant-time, secure)
             return bcrypt.checkpw(password.encode("utf-8"), password_hash.encode("utf-8"))
         else:

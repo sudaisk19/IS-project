@@ -197,12 +197,16 @@ def render_login_page():
 
         # Login button
         if st.button("🔐 Login", use_container_width=True):
-            if not username or not password:
+            # Strip whitespace from inputs
+            username_clean = username.strip()
+            password_clean = password.strip()
+            
+            if not username_clean or not password_clean:
                 st.error("Please enter both username and password.")
             else:
                 try:
-                    # Attempt authentication
-                    user = authenticate(username, password)
+                    # Attempt authentication with cleaned inputs
+                    user = authenticate(username_clean, password_clean)
                     
                     if user:
                         # Authentication successful
@@ -227,7 +231,7 @@ def render_login_page():
                         # Log failed attempt (security monitoring)
                         try:
                             log_action(
-                                username,
+                                username_clean,
                                 "unknown",
                                 "failed_login",
                                 "Failed authentication attempt",

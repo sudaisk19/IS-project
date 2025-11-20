@@ -128,12 +128,23 @@ def show_sidebar_navigation(user):
         st.divider()
         
         # Radio buttons for navigation (no label)
-        page = st.radio(
-            "View",
-            ["Dashboard", "Patient List", "Audit Logs"],
-            key="page_selector",
-            label_visibility="collapsed"
-        )
+        # Show different menu items based on role
+        if user["role"] == "admin":
+            # Admin sees all options
+            page = st.radio(
+                "View",
+                ["Dashboard", "Patient List", "Audit Logs"],
+                key="page_selector",
+                label_visibility="collapsed"
+            )
+        else:
+            # Doctor and Receptionist don't see Audit Logs
+            page = st.radio(
+                "View",
+                ["Dashboard", "Patient List"],
+                key="page_selector",
+                label_visibility="collapsed"
+            )
         
         st.divider()
         
@@ -192,15 +203,30 @@ def show_dashboard_analytics(user):
         )
         diagnosis_data = cur.fetchall()
         
-        # Get recent patients
-        cur.execute(
-            """
-            SELECT id, name, diagnosis, created_at 
-            FROM patients 
-            ORDER BY created_at DESC 
-            LIMIT 5;
-            """
-        )
+        # Get recent patients - Show appropriate data based on role
+        if user["role"] == "doctor":
+            # Doctors see anonymized names only
+            cur.execute(
+                """
+                SELECT id, anonymized_name, diagnosis, created_at 
+                FROM patients 
+                ORDER BY created_at DESC 
+                LIMIT 5;
+                """
+            )
+            column_names = ["ID", "Anonymized Name", "Diagnosis", "Created At"]
+        else:
+            # Admin and receptionist see real names
+            cur.execute(
+                """
+                SELECT id, name, diagnosis, created_at 
+                FROM patients 
+                ORDER BY created_at DESC 
+                LIMIT 5;
+                """
+            )
+            column_names = ["ID", "Name", "Diagnosis", "Created At"]
+        
         recent_patients = cur.fetchall()
         conn.close()
         
@@ -230,10 +256,8 @@ def show_dashboard_analytics(user):
         # Display recent patients
         if recent_patients:
             st.markdown("### Recent Patients")
-            df_recent = pd.DataFrame(
-                recent_patients,
-                columns=["ID", "Name", "Diagnosis", "Created At"]
-            )
+            patients_data = [dict(p) for p in recent_patients]
+            df_recent = pd.DataFrame(patients_data)
             st.dataframe(df_recent, use_container_width=True)
         
     except Exception as e:

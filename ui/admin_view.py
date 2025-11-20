@@ -123,7 +123,8 @@ def render_admin_view(user):
             conn.close()
 
             if patients:
-                df_patients = pd.DataFrame(patients)
+                patients_data = [dict(p) for p in patients]
+                df_patients = pd.DataFrame(patients_data)
                 st.dataframe(df_patients, use_container_width=True)
                 
                 # Export patients as CSV
@@ -160,7 +161,9 @@ def render_admin_view(user):
             logs = get_logs(100)
             
             if logs:
-                df_logs = pd.DataFrame(logs)
+                # Convert sqlite3.Row objects to list of dicts for better DataFrame compatibility
+                logs_data = [dict(log) for log in logs]
+                df_logs = pd.DataFrame(logs_data)
                 st.dataframe(df_logs, use_container_width=True)
                 
                 # Create two columns for export buttons
@@ -174,14 +177,46 @@ def render_admin_view(user):
                         data=csv_data,
                         file_name="audit_logs.csv",
                         mime="text/csv",
+                        use_container_width=True
                     )
                 
                 with col2:
-                    # Activity overview chart
-                    st.markdown("### Activity Overview")
-                    # Group by action and count
+                    # Export patients as CSV
+                    try:
+                        conn = get_connection()
+                        cur = conn.cursor()
+                        cur.execute("SELECT * FROM patients;")
+                        patients = cur.fetchall()
+                        conn.close()
+                        
+                        if patients:
+                            patients_data = [dict(p) for p in patients]
+                            df_patients = pd.DataFrame(patients_data)
+                            csv_patients = df_patients.to_csv(index=False)
+                            st.download_button(
+                                label="📥 Download Patients as CSV",
+                                data=csv_patients,
+                                file_name="patients.csv",
+                                mime="text/csv",
+                                use_container_width=True
+                            )
+                    except Exception as e:
+                        st.warning(f"Could not export patients: {e}")
+                
+                st.divider()
+                
+                # Activity overview chart - Full width
+                st.markdown("### Activity Overview")
+                if "action" in df_logs.columns:
                     action_counts = df_logs["action"].value_counts()
-                    st.bar_chart(action_counts)
+                    # Create bar chart with custom styling - full width
+                    st.bar_chart(
+                        action_counts,
+                        use_container_width=True,
+                        color="#6eb52f"  # Theme green color
+                    )
+                else:
+                    st.warning("Action column not found in logs")
                 
                 st.markdown(f"Showing {len(logs)} most recent log entries")
             else:
