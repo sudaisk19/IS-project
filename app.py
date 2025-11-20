@@ -68,7 +68,7 @@ GDPR COMPLIANCE FEATURES:
 """
 
 import streamlit as st
-from backend.db import init_db
+from backend.db import init_db, check_database_availability, create_database_backup
 from backend.auth import create_default_users, authenticate
 from backend.logs import log_action
 from ui.common import show_header, show_footer
@@ -111,7 +111,7 @@ st.markdown(
 # Configure page title, icon, and layout for better UX
 st.set_page_config(
     page_title="Hospital Management System",
-    page_icon="🏥",
+    page_icon="H",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -120,24 +120,54 @@ st.set_page_config(
 # === APPLICATION INITIALIZATION ===
 def initialize_app():
     """
-    Initialize application on first run.
+    Initialize application on first run with availability checks.
     
     PURPOSE:
     - Set up database schema
     - Create default test users
+    - Verify database availability
+    - Create backup before critical operations
     - Called once per session on app startup
     
     OPERATIONS:
-    1. init_db(): Create tables if they don't exist
-    2. create_default_users(): Add test credentials
+    1. check_database_availability(): Verify DB exists and is valid
+    2. init_db(): Create tables if they don't exist
+    3. create_default_users(): Add test credentials
+    4. create_database_backup(): Create automatic backup
+    
+    AVAILABILITY HANDLING:
+    - Checks database before operations
+    - Creates backups for data protection
+    - Handles missing/corrupted databases gracefully
+    - Provides detailed error messages
     """
     try:
+        # Step 1: Check if database exists and is valid
+        db_available = check_database_availability()
+        
+        # Step 2: Initialize database schema
         init_db()
+        
+        # Step 3: Create default users
         create_default_users()
-        print("[APP] Application initialized successfully.")
+        
+        # Step 4: Create backup for data protection
+        backup_path = create_database_backup()
+        
+        if db_available and backup_path:
+            print("[APP] Application initialized with backup protection.")
+        elif db_available:
+            print("[APP] Application initialized (backup not created).")
+        else:
+            print("[APP] Application initialized with new database created.")
+            
     except Exception as e:
         st.error(f"Failed to initialize application: {e}")
         print(f"[APP ERROR] Initialization failed: {e}")
+        st.warning(
+            "Database initialization failed. "
+            "Please check permissions and ensure the data directory is writable."
+        )
 
 
 # === SESSION STATE MANAGEMENT ===
@@ -196,7 +226,7 @@ def render_login_page():
         )
 
         # Login button
-        if st.button("🔐 Login", use_container_width=True):
+        if st.button("Login", use_container_width=True):
             # Strip whitespace from inputs
             username_clean = username.strip()
             password_clean = password.strip()
@@ -220,13 +250,13 @@ def render_login_page():
                             "User successfully authenticated",
                         )
                         
-                        st.success(f"✅ Welcome, {user['username']}!")
+                        st.success(f"Welcome, {user['username']}!")
                         
                         # Rerun to show appropriate dashboard
                         st.rerun()
                     else:
                         # Authentication failed
-                        st.error("❌ Invalid username or password.")
+                        st.error("Invalid username or password.")
                         
                         # Log failed attempt (security monitoring)
                         try:
@@ -240,7 +270,7 @@ def render_login_page():
                             pass  # Don't fail if logging fails
                             
                 except Exception as e:
-                    st.error(f"❌ Login error: {e}")
+                    st.error(f"Login error: {e}")
                     print(f"[LOGIN ERROR] Authentication failed: {e}")
 
         # Footer
@@ -288,10 +318,10 @@ def render_dashboard():
             
         else:
             # Should not reach here if authentication worked
-            st.error(f"❌ Unknown role: {user['role']}")
+            st.error(f"Unknown role: {user['role']}")
             
     except Exception as e:
-        st.error(f"❌ Error loading dashboard: {e}")
+        st.error(f"Error loading dashboard: {e}")
         print(f"[DASHBOARD ERROR] Failed to render dashboard: {e}")
 
     # Show footer with system status

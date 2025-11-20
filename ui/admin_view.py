@@ -34,6 +34,8 @@ import pandas as pd
 from backend.db import get_connection
 from backend.logs import get_logs, log_action, export_logs_to_csv
 from backend.privacy import anonymize_all_patients
+from backend.db import check_database_availability, create_database_backup, restore_from_backup
+import os
 from ui.common import show_sidebar_navigation, show_dashboard_analytics
 
 
@@ -84,20 +86,135 @@ def render_admin_view(user):
         st.divider()
         st.markdown("### Quick Actions")
         
-        # Anonymization button
-        if st.button("Run Anonymization for All Patients"):
-            try:
-                anonymize_all_patients()
-                log_action(
-                    user["username"],
-                    user["role"],
-                    "anonymize_all_patients",
-                    "Admin triggered anonymization for all patients",
-                )
-                st.success("✅ Anonymization completed successfully.")
-                st.rerun()
-            except Exception as e:
-                st.error(f"Anonymization failed: {e}")
+        # Create two columns for actions
+        col1, col2 = st.columns(2)
+        
+        with col1:
+            # Anonymization button
+            if st.button("Run Anonymization for All Patients", use_container_width=True):
+                try:
+                    # Create backup before anonymization
+                    backup = create_database_backup()
+                    if backup:
+                        st.info(f"Backup created: {os.path.basename(backup)}")
+                    
+                    anonymize_all_patients()
+                    log_action(
+                        user["username"],
+                        user["role"],
+                        "anonymize_all_patients",
+                        "Admin triggered anonymization for all patients",
+                    )
+                    
+                    # Display success message
+                    st.success("Anonymization Completed Successfully!")
+                    
+                except Exception as e:
+                    st.error(f"Anonymization failed: {e}")
+                    log_action(
+                        user["username"],
+                        user["role"],
+                        "anonymize_all_patients_failed",
+                        f"Anonymization error: {str(e)[:100]}",
+                    )
+        
+        with col2:
+            # Database availability check button
+            if st.button("Check Database Status", use_container_width=True):
+                if check_database_availability():
+                    st.success("Database is available and healthy")
+                    log_action(
+                        user["username"],
+                        user["role"],
+                        "check_database_status",
+                        "Database availability check: OK",
+                    )
+                else:
+                    st.error("Database is not available or corrupted")
+                    log_action(
+                        user["username"],
+                        user["role"],
+                        "check_database_status_failed",
+                        "Database availability check: FAILED",
+                    )
+        
+        st.divider()
+        st.markdown("### System Management")
+        
+        # Backup and Restore section
+        col3, col4 = st.columns(2)
+        
+        with col3:
+            if st.button("Create Database Backup", use_container_width=True):
+                try:
+                    backup_path = create_database_backup()
+                    if backup_path:
+                        st.success(f"Backup created: {os.path.basename(backup_path)}")
+                        log_action(
+                            user["username"],
+                            user["role"],
+                            "create_backup",
+                            f"Backup created: {backup_path}",
+                        )
+                    else:
+                        st.warning("Backup creation failed")
+                except Exception as e:
+                    st.error(f"Backup failed: {e}")
+                    log_action(
+                        user["username"],
+                        user["role"],
+                        "backup_failed",
+                        f"Backup error: {str(e)[:100]}",
+                    )
+        
+        with col4:
+            st.markdown("**Restore from Backup**")
+            # List available backups
+            backup_dir = os.path.normpath(os.path.join(
+                os.path.dirname(os.path.dirname(__file__)), "data", "backups"
+            ))
+            
+            if os.path.exists(backup_dir):
+                backups = sorted(os.listdir(backup_dir), reverse=True)
+                if backups:
+                    selected_backup = st.selectbox(
+                        "Select backup to restore",
+                        backups,
+                        key="backup_select"
+                    )
+                    
+                    if st.button("Restore Selected Backup", use_container_width=True):
+                        backup_path = os.path.join(backup_dir, selected_backup)
+                        try:
+                            if restore_from_backup(backup_path):
+                                st.success(f"Restored from: {selected_backup}")
+                                log_action(
+                                    user["username"],
+                                    user["role"],
+                                    "restore_backup",
+                                    f"Restored from: {selected_backup}",
+                                )
+                                st.rerun()
+                            else:
+                                st.error("Restore failed")
+                                log_action(
+                                    user["username"],
+                                    user["role"],
+                                    "restore_backup_failed",
+                                    f"Failed to restore: {selected_backup}",
+                                )
+                        except Exception as e:
+                            st.error(f"Restore error: {e}")
+                            log_action(
+                                user["username"],
+                                user["role"],
+                                "restore_backup_error",
+                                f"Restore error: {str(e)[:100]}",
+                            )
+                else:
+                    st.info("No backups available yet")
+            else:
+                st.info("Backup directory not created yet")
                 log_action(
                     user["username"],
                     user["role"],
@@ -130,7 +247,7 @@ def render_admin_view(user):
                 # Export patients as CSV
                 csv_data = df_patients.to_csv(index=False)
                 st.download_button(
-                    label="📥 Download Patients as CSV",
+                    label="Download Patients as CSV",
                     data=csv_data,
                     file_name="patient_records.csv",
                     mime="text/csv",
@@ -173,7 +290,7 @@ def render_admin_view(user):
                     # Export logs as CSV
                     csv_data = df_logs.to_csv(index=False)
                     st.download_button(
-                        label="📥 Download Logs as CSV",
+                        label="Download Logs as CSV",
                         data=csv_data,
                         file_name="audit_logs.csv",
                         mime="text/csv",
@@ -194,7 +311,7 @@ def render_admin_view(user):
                             df_patients = pd.DataFrame(patients_data)
                             csv_patients = df_patients.to_csv(index=False)
                             st.download_button(
-                                label="📥 Download Patients as CSV",
+                                label="Download Patients as CSV",
                                 data=csv_patients,
                                 file_name="patients.csv",
                                 mime="text/csv",

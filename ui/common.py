@@ -237,7 +237,7 @@ def show_dashboard_analytics(user):
             st.metric("Total Patients", total_patients)
         
         with col2:
-            st.metric("System Status", "✅ Operational")
+            st.metric("System Status", "Operational")
         
         with col3:
             st.metric("Last Updated", datetime.now().strftime("%H:%M:%S"))

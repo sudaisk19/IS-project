@@ -34,7 +34,7 @@ from .db import get_connection
 
 # Try to import bcrypt for optional password hashing
 try:
-    import bcrypt
+    import bcrypt  # type: ignore
     BCRYPT_AVAILABLE = True
 except ImportError:
     BCRYPT_AVAILABLE = False

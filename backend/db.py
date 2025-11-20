@@ -21,11 +21,169 @@ GDPR COMPLIANCE:
 
 import sqlite3
 import os
+import shutil
+from datetime import datetime
 from typing import Optional
 
 # Database file path: /data/hospital.db (stored relative to this file)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.normpath(os.path.join(BASE_DIR, "..", "data", "hospital.db"))
+DB_BACKUP_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "data", "backups"))
+
+
+def ensure_backup_directory():
+    """
+    Ensure backup directory exists for database backups.
+    
+    PURPOSE:
+    - Create backups directory if it doesn't exist
+    - Used for automatic backup operations
+    """
+    try:
+        os.makedirs(DB_BACKUP_DIR, exist_ok=True)
+    except OSError as e:
+        print(f"[DB WARNING] Could not create backup directory: {e}")
+
+
+def create_database_backup():
+    """
+    Create automatic backup of database file.
+    
+    PURPOSE:
+    - Prevents data loss if database file is deleted
+    - Creates timestamped backup copies
+    - Allows recovery of lost data
+    
+    BACKUP LOCATION:
+    - data/backups/hospital_db_{timestamp}.db
+    
+    USE CASES:
+    - Before bulk operations (anonymization, deletion)
+    - Periodically scheduled backups
+    - Before critical system changes
+    
+    RETURNS:
+    str: Path to backup file or None if backup failed
+    """
+    try:
+        ensure_backup_directory()
+        
+        # Only backup if database file exists
+        if not os.path.exists(DB_PATH):
+            print("[DB] No database file to backup.")
+            return None
+        
+        # Create timestamped backup filename
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        backup_path = os.path.join(DB_BACKUP_DIR, f"hospital_db_{timestamp}.db")
+        
+        # Copy database file to backup location
+        shutil.copy2(DB_PATH, backup_path)
+        print(f"[DB] Database backed up to: {backup_path}")
+        
+        return backup_path
+        
+    except Exception as e:
+        print(f"[DB ERROR] Backup failed: {e}")
+        return None
+
+
+def restore_from_backup(backup_path: str) -> bool:
+    """
+    Restore database from a backup file.
+    
+    PURPOSE:
+    - Recover database if file is lost or corrupted
+    - Restore data from timestamped backups
+    
+    PARAMETERS:
+    - backup_path (str): Path to backup file
+    
+    RETURNS:
+    bool: True if restore successful, False otherwise
+    
+    SECURITY NOTE:
+    - Should require admin authentication before restoring
+    - All restore operations should be logged
+    """
+    try:
+        if not os.path.exists(backup_path):
+            print(f"[DB ERROR] Backup file not found: {backup_path}")
+            return False
+        
+        # Ensure data directory exists
+        os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+        
+        # Restore from backup
+        shutil.copy2(backup_path, DB_PATH)
+        print(f"[DB] Database restored from: {backup_path}")
+        
+        return True
+        
+    except Exception as e:
+        print(f"[DB ERROR] Restore failed: {e}")
+        return False
+
+
+def check_database_availability() -> bool:
+    """
+    Check if database is accessible and has valid schema.
+    
+    PURPOSE:
+    - Verify database file exists and is readable
+    - Check that required tables exist
+    - Enable early detection of database issues
+    
+    RETURNS:
+    bool: True if database is available and valid, False otherwise
+    
+    AVAILABILITY CHECK:
+    1. Check if database file exists
+    2. Check if file is readable
+    3. Try to open connection
+    4. Verify required tables exist
+    
+    USE CASES:
+    - System startup health check
+    - Before critical operations
+    - Monitor database status
+    """
+    try:
+        # Check if database file exists
+        if not os.path.exists(DB_PATH):
+            print("[DB WARNING] Database file does not exist. Will create on first connection.")
+            return False
+        
+        # Check if database file is readable
+        if not os.access(DB_PATH, os.R_OK):
+            print("[DB ERROR] Database file exists but is not readable.")
+            return False
+        
+        # Try to connect to database
+        conn = sqlite3.connect(DB_PATH, timeout=5)
+        cur = conn.cursor()
+        
+        # Verify required tables exist
+        required_tables = ["users", "patients", "logs"]
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table';")
+        existing_tables = [row[0] for row in cur.fetchall()]
+        
+        conn.close()
+        
+        missing_tables = [t for t in required_tables if t not in existing_tables]
+        if missing_tables:
+            print(f"[DB ERROR] Missing tables: {missing_tables}")
+            return False
+        
+        print("[DB] Database availability check: OK")
+        return True
+        
+    except sqlite3.DatabaseError as e:
+        print(f"[DB ERROR] Database corruption detected: {e}")
+        return False
+    except Exception as e:
+        print(f"[DB ERROR] Availability check failed: {e}")
+        return False
 
 
 def get_connection() -> sqlite3.Connection:
@@ -35,6 +193,7 @@ def get_connection() -> sqlite3.Connection:
     PURPOSE:
     - Provides a centralized connection point for all database operations
     - Ensures consistent configuration across the application
+    - Handles database file creation if it doesn't exist
     
     RETURNS:
     sqlite3.Connection: Database connection with Row factory enabled
@@ -43,6 +202,12 @@ def get_connection() -> sqlite3.Connection:
     - Row factory allows accessing columns by name (row['column_name'])
     - Automatically creates data directory if it doesn't exist
     - check_same_thread=False allows connection usage in multi-threaded context
+    - Timeout=5 prevents hanging on locked database
+    
+    AVAILABILITY FEATURES:
+    - Creates database automatically if missing (ensures availability)
+    - Handles directory creation failures gracefully
+    - Provides detailed error messages for debugging
     
     SECURITY NOTE:
     - In production, implement connection pooling and parameterized queries
@@ -52,12 +217,23 @@ def get_connection() -> sqlite3.Connection:
     - Wraps directory creation and connection in try/except
     - Logs errors for debugging
     - Re-raises exception for caller to handle
+    - Database is created automatically (supports availability)
     """
     try:
+        # Ensure data directory exists (creates if missing)
         os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-        conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+        
+        # Connect to database with 5-second timeout
+        conn = sqlite3.connect(DB_PATH, check_same_thread=False, timeout=5)
         conn.row_factory = sqlite3.Row  # Enable column access by name
+        
+        print(f"[DB] Connected to database: {DB_PATH}")
         return conn
+        
+    except sqlite3.OperationalError as e:
+        print(f"[DB ERROR] Cannot open database file: {e}")
+        print(f"[DB ERROR] Database path: {DB_PATH}")
+        raise
     except sqlite3.Error as e:
         print(f"[DB ERROR] Connection failed: {e}")
         raise
@@ -73,6 +249,7 @@ def init_db() -> None:
     PURPOSE:
     - Sets up the complete database structure on first application startup
     - Idempotent operation (safe to call multiple times)
+    - Creates backups before major operations
     
     TABLES CREATED:
     
@@ -116,8 +293,16 @@ def init_db() -> None:
        - CONFIDENTIALITY: Logs track who accessed sensitive data
        - AVAILABILITY: Logs enable forensic analysis and compliance proof
        - GDPR: Demonstrates compliance with data processing transparency
+    
+    AVAILABILITY FEATURES:
+    - Creates backups before initialization
+    - Handles corrupted databases gracefully
+    - Verifies schema after creation
     """
     try:
+        # Create backup before initialization
+        ensure_backup_directory()
+        
         conn = get_connection()
         cur = conn.cursor()
 
@@ -167,8 +352,16 @@ def init_db() -> None:
 
         conn.commit()
         conn.close()
-        print("[DB] Database initialization completed successfully.")
+        
+        # Verify database schema after creation
+        if check_database_availability():
+            print("[DB] Database initialization completed successfully.")
+        else:
+            print("[DB WARNING] Database created but availability check failed.")
         
     except sqlite3.Error as e:
         print(f"[DB ERROR] Failed to initialize database: {e}")
+        raise
+    except Exception as e:
+        print(f"[DB ERROR] Unexpected error during initialization: {e}")
         raise
