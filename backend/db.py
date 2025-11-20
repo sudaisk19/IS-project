@@ -53,6 +53,7 @@ def create_database_backup():
     - Prevents data loss if database file is deleted
     - Creates timestamped backup copies
     - Allows recovery of lost data
+    - Maintains maximum of 5 backups (deletes oldest if limit exceeded)
     
     BACKUP LOCATION:
     - data/backups/hospital_db_{timestamp}.db
@@ -73,6 +74,18 @@ def create_database_backup():
             print("[DB] No database file to backup.")
             return None
         
+        # Get existing backups and sort by name (timestamp)
+        existing_backups = []
+        if os.path.exists(DB_BACKUP_DIR):
+            for file in os.listdir(DB_BACKUP_DIR):
+                if file.startswith("hospital_db_") and file.endswith(".db"):
+                    file_path = os.path.join(DB_BACKUP_DIR, file)
+                    if os.path.isfile(file_path):
+                        existing_backups.append(file_path)
+        
+        # Sort backups by filename (which contains timestamp) - newest first
+        existing_backups.sort(reverse=True)
+        
         # Create timestamped backup filename
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         backup_path = os.path.join(DB_BACKUP_DIR, f"hospital_db_{timestamp}.db")
@@ -80,6 +93,32 @@ def create_database_backup():
         # Copy database file to backup location
         shutil.copy2(DB_PATH, backup_path)
         print(f"[DB] Database backed up to: {backup_path}")
+        
+        # After creating new backup, check if we exceed the limit
+        # Get all backups again (including the new one)
+        all_backups = []
+        if os.path.exists(DB_BACKUP_DIR):
+            for file in os.listdir(DB_BACKUP_DIR):
+                if file.startswith("hospital_db_") and file.endswith(".db"):
+                    file_path = os.path.join(DB_BACKUP_DIR, file)
+                    if os.path.isfile(file_path):
+                        all_backups.append(file_path)
+        
+        # Sort backups by filename - oldest first
+        all_backups.sort()
+        
+        # Maximum of 5 backups allowed
+        MAX_BACKUPS = 5
+        
+        # Delete oldest backups if we exceed the limit
+        if len(all_backups) > MAX_BACKUPS:
+            backups_to_delete = all_backups[:-MAX_BACKUPS]  # Keep the newest MAX_BACKUPS
+            for old_backup in backups_to_delete:
+                try:
+                    os.remove(old_backup)
+                    print(f"[DB] Deleted old backup (limit exceeded): {os.path.basename(old_backup)}")
+                except Exception as e:
+                    print(f"[DB WARNING] Could not delete old backup {old_backup}: {e}")
         
         return backup_path
         
