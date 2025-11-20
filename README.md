@@ -240,11 +240,28 @@ CREATE TABLE logs (
 
 ---
 
+## 📖 Comprehensive Documentation
+
+For complete project details, see **[PROJECT_DOCUMENTATION.md](PROJECT_DOCUMENTATION.md)** which includes:
+
+- **System Architecture** - Detailed design diagrams and data flow
+- **Technology Stack** - All dependencies and version specifications
+- **Database Schema** - Complete table specifications with examples
+- **GDPR Compliance Mapping** - Articles 5, 28, 32 implementation details
+- **Security Implementation** - Password hashing, encryption, and RBAC
+- **Features Implemented** - Complete feature list with status
+- **Development Guidelines** - How to extend and maintain the system
+- **Troubleshooting Guide** - Common issues and solutions
+- **Deployment Instructions** - Production setup and best practices
+
+---
+
 ## 🚀 Installation & Setup
 
 ### **1. Prerequisites**
-- Python 3.8 or higher
-- pip package manager
+- Python 3.13.9 or higher
+- pip or uv package manager
+- Windows/Linux/macOS
 
 ### **2. Clone or Download Project**
 ```bash
@@ -263,12 +280,26 @@ source venv/bin/activate  # On macOS/Linux
 pip install -r requirements.txt
 ```
 
+All dependencies are pinned to versions compatible with Python 3.13.9:
+- streamlit >= 1.40.0
+- pandas == 2.2.3
+- numpy == 2.1.3
+- bcrypt == 4.1.1 (optional, app works with SHA-256 fallback)
+- cryptography == 41.0.4
+
 ### **5. Run Application**
 ```bash
 streamlit run app.py
+# Or with uv package manager:
+uv run streamlit run app.py
 ```
 
 The app opens at: `http://localhost:8501`
+
+**First Run Setup**:
+- Database automatically created at `data/hospital.db`
+- Default users created with test credentials
+- Encryption key generated at `data/.key` (secure in production)
 
 ---
 
@@ -302,6 +333,16 @@ The app opens at: `http://localhost:8501`
 2. All patients get pseudonyms and masked contacts ✅
 3. **Doctor**: Re-login and view patients
    - Still sees anonymized data ✅
+
+#### **Scenario 4: Test Error Handling**
+1. Try adding patient with empty fields
+2. Try invalid credentials on login
+3. System gracefully handles with friendly error messages ✅
+
+#### **Scenario 5: CSV Export**
+1. **Admin**: View patient list and click "Download Patients as CSV"
+2. **Admin**: View audit logs and click "Download Logs as CSV"
+3. Files download with complete data ✅
 
 ---
 
