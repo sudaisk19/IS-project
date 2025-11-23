@@ -7,12 +7,14 @@ def log_action(username: str, role: str, action: str, details: str = ""):
         conn = get_connection()
         cur = conn.cursor()
         
+        current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        
         cur.execute(
             """
-            INSERT INTO logs (username, role, action, details)
-            VALUES (?, ?, ?, ?);
+            INSERT INTO logs (username, role, action, details, created_at)
+            VALUES (?, ?, ?, ?, ?);
             """,
-            (username, role, action, details),
+            (username, role, action, details, current_time),
         )
         
         conn.commit()

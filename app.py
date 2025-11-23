@@ -97,6 +97,7 @@ def render_login_page():
                     
                     if user:
                         st.session_state["user"] = user
+                        st.session_state["gdpr_consent_given"] = False
                         
                         log_action(
                             user["username"],
@@ -129,8 +130,13 @@ def render_login_page():
 
 def render_dashboard():
     user = st.session_state["user"]
+    
+    consent_given = show_gdpr_notice()
+    
+    if not consent_given:
+        st.stop()
+    
     show_header(user)
-    show_gdpr_notice()
 
     try:
         if user["role"] == "admin":

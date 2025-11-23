@@ -1,5 +1,6 @@
 import streamlit as st
 import pandas as pd
+from datetime import datetime
 
 from backend.db import get_connection
 from backend.logs import log_action
@@ -48,12 +49,13 @@ def render_receptionist_view(user):
                     conn = get_connection()
                     cur = conn.cursor()
                     
+                    current_time = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                     cur.execute(
                         """
-                        INSERT INTO patients (name, contact, diagnosis)
-                        VALUES (?, ?, ?);
+                        INSERT INTO patients (name, contact, diagnosis, created_at)
+                        VALUES (?, ?, ?, ?);
                         """,
-                        (name, contact, diagnosis),
+                        (name, contact, diagnosis, current_time),
                     )
                     
                     patient_id = cur.lastrowid

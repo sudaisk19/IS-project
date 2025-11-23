@@ -156,10 +156,16 @@ def init_db() -> None:
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 username TEXT UNIQUE NOT NULL,
                 password_hash TEXT NOT NULL,
-                role TEXT NOT NULL CHECK(role IN ('admin','doctor','receptionist'))
+                role TEXT NOT NULL CHECK(role IN ('admin','doctor','receptionist')),
+                gdpr_consent INTEGER DEFAULT 0
             );
             """
         )
+        
+        try:
+            cur.execute("ALTER TABLE users ADD COLUMN gdpr_consent INTEGER DEFAULT 0;")
+        except sqlite3.OperationalError:
+            pass
 
         cur.execute(
             """
@@ -172,7 +178,7 @@ def init_db() -> None:
                 anonymized_contact TEXT,
                 encrypted_name TEXT,
                 encrypted_contact TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT
             );
             """
         )
@@ -195,7 +201,7 @@ def init_db() -> None:
                 role TEXT,
                 action TEXT,
                 details TEXT,
-                created_at TEXT DEFAULT CURRENT_TIMESTAMP
+                created_at TEXT
             );
             """
         )

@@ -8,41 +8,48 @@ def show_header(user):
     pass
 
 def show_gdpr_notice():
-    if "gdpr_consent" not in st.session_state:
-        st.session_state["gdpr_consent"] = False
+    if "user" not in st.session_state or st.session_state["user"] is None:
+        return False
     
-    if not st.session_state["gdpr_consent"]:
-        with st.container():
-            st.markdown(
-                """
-                <div style='background-color: #e8f5e9; padding: 15px; border-radius: 5px; border-left: 4px solid #6eb52f; margin-bottom: 20px;'>
-                    <h4 style='color: #2e7d32; margin-top: 0;'>🔒 GDPR Privacy Notice</h4>
-                    <p style='color: #1b5e20; margin-bottom: 10px;'>
-                        This system processes personal data in compliance with GDPR regulations. 
-                        By using this system, you consent to:
-                    </p>
-                    <ul style='color: #1b5e20; margin-bottom: 10px;'>
-                        <li>Data processing for hospital management purposes</li>
-                        <li>Role-based access control for data protection</li>
-                        <li>Audit logging of system activities</li>
-                        <li>Data anonymization for privacy protection</li>
-                    </ul>
-                    <p style='color: #1b5e20; margin-bottom: 0;'>
-                        <strong>Your Rights:</strong> You have the right to access, rectify, and erase your data. 
-                        Contact the administrator for data subject requests.
-                    </p>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-            
-            col1, col2 = st.columns([1, 4])
-            with col1:
-                if st.button("I Consent", use_container_width=True, key="gdpr_consent_btn"):
-                    st.session_state["gdpr_consent"] = True
-                    st.rerun()
-            with col2:
-                st.info("Please provide consent to continue using the system.")
+    if "gdpr_consent_given" not in st.session_state:
+        st.session_state["gdpr_consent_given"] = False
+    
+    if st.session_state["gdpr_consent_given"]:
+        return True
+    
+    st.markdown(
+        """
+        <div style='background-color: #e8f5e9; padding: 20px; border-radius: 8px; border-left: 5px solid #6eb52f; margin: 20px 0;'>
+            <h3 style='color: #2e7d32; margin-top: 0;'>🔒 GDPR Privacy Notice & Consent</h3>
+            <p style='color: #1b5e20; margin-bottom: 15px; font-size: 16px;'>
+                This Hospital Management System processes personal data in compliance with GDPR regulations. 
+                By using this system, you consent to:
+            </p>
+            <ul style='color: #1b5e20; margin-bottom: 15px; font-size: 15px;'>
+                <li>Data processing for hospital management and patient care purposes</li>
+                <li>Role-based access control for data protection</li>
+                <li>Audit logging of all system activities</li>
+                <li>Data anonymization and encryption for privacy protection</li>
+            </ul>
+            <p style='color: #1b5e20; margin-bottom: 15px; font-size: 15px;'>
+                <strong>Your Rights:</strong> You have the right to access, rectify, and erase your data. 
+                Contact the administrator for data subject requests.
+            </p>
+            <p style='color: #1b5e20; margin-bottom: 0; font-size: 14px; font-style: italic;'>
+                This consent is required each time you access the system.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True
+    )
+    
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        if st.button("I Consent - Continue to Dashboard", use_container_width=True, key="gdpr_consent_btn", type="primary"):
+            st.session_state["gdpr_consent_given"] = True
+            st.rerun()
+    
+    return False
 
 
 def show_footer():
