@@ -170,10 +170,22 @@ def init_db() -> None:
                 diagnosis TEXT,
                 anonymized_name TEXT,
                 anonymized_contact TEXT,
+                encrypted_name TEXT,
+                encrypted_contact TEXT,
                 created_at TEXT DEFAULT CURRENT_TIMESTAMP
             );
             """
         )
+        
+        try:
+            cur.execute("ALTER TABLE patients ADD COLUMN encrypted_name TEXT;")
+        except sqlite3.OperationalError:
+            pass
+        
+        try:
+            cur.execute("ALTER TABLE patients ADD COLUMN encrypted_contact TEXT;")
+        except sqlite3.OperationalError:
+            pass
 
         cur.execute(
             """

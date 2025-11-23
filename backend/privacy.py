@@ -84,20 +84,22 @@ def anonymize_all_patients():
         for row in rows:
             anon_name = anonymize_name(row["name"], row["id"])
             anon_contact = anonymize_contact(row["contact"])
+            enc_name = encrypt_data(row["name"])
+            enc_contact = encrypt_data(row["contact"])
             
             cur.execute(
                 """
                 UPDATE patients
-                SET anonymized_name = ?, anonymized_contact = ?
+                SET anonymized_name = ?, anonymized_contact = ?, encrypted_name = ?, encrypted_contact = ?
                 WHERE id = ?;
                 """,
-                (anon_name, anon_contact, row["id"]),
+                (anon_name, anon_contact, enc_name, enc_contact, row["id"]),
             )
             processed_count += 1
 
         conn.commit()
         conn.close()
-        print(f"[PRIVACY] Anonymization completed: {processed_count} patients processed.")
+        print(f"[PRIVACY] Anonymization and encryption completed: {processed_count} patients processed.")
         
     except Exception as e:
         print(f"[PRIVACY ERROR] Batch anonymization failed: {e}")
@@ -118,19 +120,21 @@ def anonymize_single_patient(patient_id: int):
 
         anon_name = anonymize_name(row["name"], row["id"])
         anon_contact = anonymize_contact(row["contact"])
+        enc_name = encrypt_data(row["name"])
+        enc_contact = encrypt_data(row["contact"])
 
         cur.execute(
             """
             UPDATE patients
-            SET anonymized_name = ?, anonymized_contact = ?
+            SET anonymized_name = ?, anonymized_contact = ?, encrypted_name = ?, encrypted_contact = ?
             WHERE id = ?;
             """,
-            (anon_name, anon_contact, patient_id),
+            (anon_name, anon_contact, enc_name, enc_contact, patient_id),
         )
 
         conn.commit()
         conn.close()
-        print(f"[PRIVACY] Patient {patient_id} anonymized successfully.")
+        print(f"[PRIVACY] Patient {patient_id} anonymized and encrypted successfully.")
         return True
 
     except Exception as e:

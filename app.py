@@ -2,7 +2,7 @@ import streamlit as st
 from backend.db import init_db, check_database_availability, create_database_backup
 from backend.auth import create_default_users, authenticate
 from backend.logs import log_action
-from ui.common import show_header, show_footer
+from ui.common import show_header, show_footer, show_gdpr_notice
 from ui.admin_view import render_admin_view
 from ui.doctor_view import render_doctor_view
 from ui.receptionist_view import render_receptionist_view
@@ -130,6 +130,7 @@ def render_login_page():
 def render_dashboard():
     user = st.session_state["user"]
     show_header(user)
+    show_gdpr_notice()
 
     try:
         if user["role"] == "admin":

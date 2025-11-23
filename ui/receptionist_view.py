@@ -3,7 +3,7 @@ import pandas as pd
 
 from backend.db import get_connection
 from backend.logs import log_action
-from backend.privacy import anonymize_name, anonymize_contact
+from backend.privacy import anonymize_name, anonymize_contact, encrypt_data
 from ui.common import show_sidebar_navigation, show_dashboard_analytics
 
 
@@ -60,14 +60,16 @@ def render_receptionist_view(user):
 
                     anon_name = anonymize_name(name, patient_id)
                     anon_contact = anonymize_contact(contact)
+                    enc_name = encrypt_data(name)
+                    enc_contact = encrypt_data(contact)
 
                     cur.execute(
                         """
                         UPDATE patients
-                        SET anonymized_name = ?, anonymized_contact = ?
+                        SET anonymized_name = ?, anonymized_contact = ?, encrypted_name = ?, encrypted_contact = ?
                         WHERE id = ?;
                         """,
-                        (anon_name, anon_contact, patient_id),
+                        (anon_name, anon_contact, enc_name, enc_contact, patient_id),
                     )
                     
                     conn.commit()

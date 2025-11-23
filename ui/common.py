@@ -8,7 +8,41 @@ def show_header(user):
     pass
 
 def show_gdpr_notice():
-    pass
+    if "gdpr_consent" not in st.session_state:
+        st.session_state["gdpr_consent"] = False
+    
+    if not st.session_state["gdpr_consent"]:
+        with st.container():
+            st.markdown(
+                """
+                <div style='background-color: #e8f5e9; padding: 15px; border-radius: 5px; border-left: 4px solid #6eb52f; margin-bottom: 20px;'>
+                    <h4 style='color: #2e7d32; margin-top: 0;'>🔒 GDPR Privacy Notice</h4>
+                    <p style='color: #1b5e20; margin-bottom: 10px;'>
+                        This system processes personal data in compliance with GDPR regulations. 
+                        By using this system, you consent to:
+                    </p>
+                    <ul style='color: #1b5e20; margin-bottom: 10px;'>
+                        <li>Data processing for hospital management purposes</li>
+                        <li>Role-based access control for data protection</li>
+                        <li>Audit logging of system activities</li>
+                        <li>Data anonymization for privacy protection</li>
+                    </ul>
+                    <p style='color: #1b5e20; margin-bottom: 0;'>
+                        <strong>Your Rights:</strong> You have the right to access, rectify, and erase your data. 
+                        Contact the administrator for data subject requests.
+                    </p>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+            
+            col1, col2 = st.columns([1, 4])
+            with col1:
+                if st.button("I Consent", use_container_width=True, key="gdpr_consent_btn"):
+                    st.session_state["gdpr_consent"] = True
+                    st.rerun()
+            with col2:
+                st.info("Please provide consent to continue using the system.")
 
 
 def show_footer():
@@ -102,6 +136,21 @@ def show_dashboard_analytics(user):
             column_names = ["ID", "Name", "Diagnosis", "Created At"]
         
         recent_patients = cur.fetchall()
+        
+        if user["role"] == "admin":
+            cur.execute(
+                """
+                SELECT date(created_at) as date, COUNT(*) as count
+                FROM logs
+                WHERE created_at >= datetime('now', '-30 days')
+                GROUP BY date(created_at)
+                ORDER BY date DESC;
+                """
+            )
+            activity_data = cur.fetchall()
+        else:
+            activity_data = []
+        
         conn.close()
         
         col1, col2, col3 = st.columns(3)
@@ -116,6 +165,15 @@ def show_dashboard_analytics(user):
             st.metric("Last Updated", datetime.now().strftime("%H:%M:%S"))
         
         st.divider()
+        
+        if user["role"] == "admin" and activity_data:
+            st.markdown("### Real-Time Activity Graph (Last 30 Days)")
+            df_activity = pd.DataFrame(activity_data, columns=["Date", "Actions"])
+            df_activity["Date"] = pd.to_datetime(df_activity["Date"])
+            df_activity = df_activity.set_index("Date").sort_index()
+            st.line_chart(df_activity, color="#6eb52f", use_container_width=True)
+            st.caption(f"Total actions in last 30 days: {df_activity['Actions'].sum()}")
+            st.divider()
         
         if diagnosis_data:
             st.markdown("### Patients by Diagnosis")

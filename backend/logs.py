@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta
 from .db import get_connection
 
 
@@ -75,3 +76,41 @@ def export_logs_to_csv(filename: str = "audit_logs.csv") -> bool:
     except Exception as e:
         print(f"[LOG ERROR] Failed to export logs: {e}")
         return False
+
+
+def cleanup_old_data(retention_days: int = 90):
+    try:
+        conn = get_connection()
+        cur = conn.cursor()
+        
+        cutoff_date = (datetime.now() - timedelta(days=retention_days)).strftime("%Y-%m-%d %H:%M:%S")
+        
+        cur.execute(
+            """
+            DELETE FROM logs
+            WHERE created_at < ?;
+            """,
+            (cutoff_date,)
+        )
+        
+        deleted_logs = cur.rowcount
+        
+        cur.execute(
+            """
+            DELETE FROM patients
+            WHERE created_at < ?;
+            """,
+            (cutoff_date,)
+        )
+        
+        deleted_patients = cur.rowcount
+        
+        conn.commit()
+        conn.close()
+        
+        print(f"[RETENTION] Cleaned up {deleted_logs} old log entries and {deleted_patients} old patient records (older than {retention_days} days)")
+        return {"logs_deleted": deleted_logs, "patients_deleted": deleted_patients}
+        
+    except Exception as e:
+        print(f"[RETENTION ERROR] Failed to cleanup old data: {e}")
+        return None
