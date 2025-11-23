@@ -1,33 +1,3 @@
-# ui/admin_view.py
-"""
-ADMIN DASHBOARD VIEW MODULE
-===========================
-
-PURPOSE:
-Provides comprehensive administration interface for Hospital Management System.
-Admins have full access to:
-- Raw patient data (identifiable information)
-- Anonymized patient data
-- Audit logs for compliance verification
-- Anonymization controls
-
-ROLES & PERMISSIONS:
-- ADMIN ONLY: This view is restricted to users with role="admin"
-- Full Data Access: Can see both identifiable and pseudonymized data
-- System Control: Can trigger anonymization and access audit logs
-
-KEY FEATURES:
-1. Complete Patient Data View (Confidentiality + Anonymization Status)
-2. Anonymization Controls (Trigger bulk anonymization)
-3. Audit Log Viewer (Integrity verification & GDPR compliance)
-4. Action Logging (All admin activities are recorded)
-
-CIA TRIAD IMPLEMENTATION:
-- CONFIDENTIALITY: Full data only visible to admin role
-- INTEGRITY: Comprehensive audit logs track all changes
-- AVAILABILITY: Logs enable forensic recovery if needed
-"""
-
 import streamlit as st
 import pandas as pd
 
@@ -40,34 +10,8 @@ from ui.common import show_sidebar_navigation, show_dashboard_analytics
 
 
 def render_admin_view(user):
-    """
-    Render the Admin Dashboard with full system controls.
-    
-    PURPOSE:
-    - Provide administrative interface for system management
-    - Display raw and anonymized patient data
-    - Trigger anonymization processes
-    - Review audit trails
-    
-    PARAMETERS:
-    - user (dict): Authenticated user object
-      * {"username": str, "role": "admin"}
-    
-    WORKFLOW:
-    1. Display sidebar navigation
-    2. Show selected page (dashboard, patient_list, or logs)
-    3. Log this admin action
-    
-    SECURITY NOTE:
-    - This function assumes user has already been authenticated as admin
-    - Caller should verify user["role"] == "admin" before calling this
-    - All admin actions are logged in audit trail
-    """
-    
-    # Display sidebar and get selected page
     selected_page = show_sidebar_navigation(user)
     
-    # --- Dashboard Page ---
     if selected_page == "dashboard":
         try:
             show_dashboard_analytics(user)
@@ -86,14 +30,11 @@ def render_admin_view(user):
         st.divider()
         st.markdown("### Quick Actions")
         
-        # Create two columns for actions
         col1, col2 = st.columns(2)
         
         with col1:
-            # Anonymization button
             if st.button("Run Anonymization for All Patients", use_container_width=True):
                 try:
-                    # Create backup before anonymization
                     backup = create_database_backup()
                     if backup:
                         st.info(f"Backup created: {os.path.basename(backup)}")
@@ -106,7 +47,6 @@ def render_admin_view(user):
                         "Admin triggered anonymization for all patients",
                     )
                     
-                    # Display success message
                     st.success("Anonymization Completed Successfully!")
                     
                 except Exception as e:
@@ -119,7 +59,6 @@ def render_admin_view(user):
                     )
         
         with col2:
-            # Database availability check button
             if st.button("Check Database Status", use_container_width=True):
                 if check_database_availability():
                     st.success("Database is available and healthy")
@@ -141,7 +80,6 @@ def render_admin_view(user):
         st.divider()
         st.markdown("### System Management")
         
-        # Backup and Restore section
         col3, col4 = st.columns(2)
         
         with col3:
@@ -169,7 +107,6 @@ def render_admin_view(user):
         
         with col4:
             st.markdown("**Restore from Backup**")
-            # List available backups
             backup_dir = os.path.normpath(os.path.join(
                 os.path.dirname(os.path.dirname(__file__)), "data", "backups"
             ))
@@ -222,7 +159,6 @@ def render_admin_view(user):
                     f"Anonymization error: {str(e)[:100]}",
                 )
     
-    # --- Patient List Page ---
     elif selected_page == "patient_list":
         st.header("Patient Records")
         st.subheader("Full View (Identifiable + Anonymized)")
@@ -244,7 +180,6 @@ def render_admin_view(user):
                 df_patients = pd.DataFrame(patients_data)
                 st.dataframe(df_patients, use_container_width=True)
                 
-                # Export patients as CSV
                 csv_data = df_patients.to_csv(index=False)
                 st.download_button(
                     label="Download Patients as CSV",
@@ -269,7 +204,6 @@ def render_admin_view(user):
             except:
                 pass
     
-    # --- Audit Logs Page ---
     elif selected_page == "logs":
         st.header("Audit Logs")
         st.write("Complete audit trail of all system activities for GDPR compliance and forensic analysis.")
@@ -278,16 +212,13 @@ def render_admin_view(user):
             logs = get_logs(100)
             
             if logs:
-                # Convert sqlite3.Row objects to list of dicts for better DataFrame compatibility
                 logs_data = [dict(log) for log in logs]
                 df_logs = pd.DataFrame(logs_data)
                 st.dataframe(df_logs, use_container_width=True)
                 
-                # Create two columns for export buttons
                 col1, col2 = st.columns(2)
                 
                 with col1:
-                    # Export logs as CSV
                     csv_data = df_logs.to_csv(index=False)
                     st.download_button(
                         label="Download Logs as CSV",
@@ -298,7 +229,6 @@ def render_admin_view(user):
                     )
                 
                 with col2:
-                    # Export patients as CSV
                     try:
                         conn = get_connection()
                         cur = conn.cursor()
@@ -322,15 +252,13 @@ def render_admin_view(user):
                 
                 st.divider()
                 
-                # Activity overview chart - Full width
                 st.markdown("### Activity Overview")
                 if "action" in df_logs.columns:
                     action_counts = df_logs["action"].value_counts()
-                    # Create bar chart with custom styling - full width
                     st.bar_chart(
                         action_counts,
                         use_container_width=True,
-                        color="#6eb52f"  # Theme green color
+                        color="#6eb52f"
                     )
                 else:
                     st.warning("Action column not found in logs")
@@ -351,7 +279,6 @@ def render_admin_view(user):
             except:
                 pass
     
-    # Log this admin dashboard view
     try:
         log_action(
             user["username"],
